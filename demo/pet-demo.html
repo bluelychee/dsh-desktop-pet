@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSH 桌面宠物 · 交互演示</title>
+<style>
+  :root {
+    --bg-0: #061420;
+    --bg-1: #0a2337;
+    --ink: #eaf6f4;
+    --muted: #8fa9b8;
+    --faint: #5f7788;
+    --line: rgba(160, 220, 220, .14);
+    --line-strong: rgba(160, 220, 220, .26);
+    --glass: rgba(8, 26, 38, .82);
+    --glass-2: rgba(13, 36, 51, .9);
+    --idle: #7fb6ff;
+    --confirm: #ffb454;
+    --work: #46e0c4;
+    --danger: #ff8a7a;
+    --accent: var(--idle);
+    --shadow: 0 18px 48px rgba(0, 0, 0, .45);
+    --font: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    color: var(--ink);
+    font-family: var(--font);
+    background:
+      radial-gradient(1100px 720px at 76% 18%, rgba(70, 224, 196, .11), transparent 62%),
+      radial-gradient(900px 640px at 12% 86%, rgba(127, 182, 255, .12), transparent 60%),
+      linear-gradient(162deg, #081a27 0%, #06121d 46%, #040e17 100%);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(rgba(190, 245, 240, .5) 1px, transparent 1.2px);
+    background-size: 128px 128px;
+    opacity: .18;
+    mask-image: radial-gradient(80% 70% at 50% 45%, #000 0%, transparent 100%);
+  }
+
+  body::after {
+    content: "";
+    position: fixed;
+    left: -10%;
+    right: -10%;
+    bottom: -42vh;
+    height: 62vh;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(70, 224, 196, .10), transparent 72%);
+    pointer-events: none;
+  }
+
+  button { font: inherit; color: inherit; }
+
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---------- 演示控制条 ---------- */
+  .demo-bar {
+    position: fixed;
+    left: 28px;
+    top: 26px;
+    width: 286px;
+    padding: 16px 16px 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(6, 20, 32, .66);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, .3);
+    z-index: 40;
+  }
+
+  .demo-kicker {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .demo-kicker strong {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .02em;
+  }
+
+  .demo-kicker span {
+    font-size: 11px;
+    color: var(--faint);
+  }
+
+  .seg {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: rgba(2, 12, 20, .55);
+  }
+
+  .seg button {
+    appearance: none;
+    border: 0;
+    border-radius: 8px;
+    padding: 7px 2px;
+    font-size: 12px;
+    color: var(--muted);
+    background: transparent;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease;
+  }
+
+  .seg button:hover { color: var(--ink); }
+
+  .seg button[aria-pressed="true"] {
+    color: #04141b;
+    background: var(--seg-accent, var(--idle));
+    font-weight: 600;
+  }
+
+  .seg button[data-demo="idle"] { --seg-accent: var(--idle); }
+  .seg button[data-demo="confirm"] { --seg-accent: var(--confirm); }
+  .seg button[data-demo="working"] { --seg-accent: var(--work); }
+  .seg button[data-demo="offline"] { --seg-accent: #93a5b5; }
+
+  .demo-hint {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 11px;
+    font-size: 11px;
+    color: var(--faint);
+    line-height: 1.5;
+  }
+
+  .demo-hint kbd {
+    font: inherit;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-bottom-color: var(--line-strong);
+    border-radius: 5px;
+    padding: 1px 5px;
+    margin-right: 2px;
+  }
+
+  .demo-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .demo-toggle input {
+    accent-color: var(--work);
+    width: 13px;
+    height: 13px;
+  }
+
+  /* ---------- 宠物 ---------- */
+  .pet-layer {
+    position: fixed;
+    right: 58px;
+    bottom: 58px;
+    width: 210px;
+    z-index: 30;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .pet-layer.is-dragging { cursor: grabbing; }
+
+  .pet {
+    position: relative;
+    width: 210px;
+    height: 178px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: grab;
+    display: block;
+    filter: drop-shadow(0 16px 22px rgba(0, 0, 0, .35));
+  }
+
+  .pet-layer.is-dragging .pet { cursor: grabbing; }
+
+  .pet-aura {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    width: 190px;
+    height: 150px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 24%, transparent), transparent 76%);
+    filter: blur(6px);
+    transition: background .5s ease;
+    animation: aura-breathe 5.5s ease-in-out infinite;
+  }
+
+  .pet-ring {
+    position: absolute;
+    left: 50%;
+    top: 54%;
+    width: 152px;
+    height: 124px;
+    transform: translate(-50%, -50%);
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity .4s ease, border-color .4s ease;
+  }
+
+  .whale {
+    position: relative;
+    width: 210px;
+    height: 178px;
+    overflow: visible;
+    animation: float 6s ease-in-out infinite;
+    transform-origin: 50% 70%;
+  }
+
+  .whale-body { fill: url(#bodyGrad); }
+  .whale-belly { fill: url(#bellyGrad); opacity: .92; }
+  .whale-fin { fill: url(#finGrad); }
+  .whale-tail { fill: url(#finGrad); }
+  .eye-white { fill: #f4fffc; }
+  .eye-pupil { fill: #071b26; }
+  .eye-glint { fill: #ffffff; opacity: .9; }
+  .mouth { fill: none; stroke: #06141d; stroke-width: 3; stroke-linecap: round; opacity: .55; }
+  .blow circle { fill: rgba(197, 255, 246, .55); }
+
+  .blink { transform-origin: 82px 107px; animation: blink 5.2s infinite; }
+
+  .st-idle, .st-confirm, .st-working, .st-offline { display: none; }
+
+  body[data-state="idle"] .st-idle,
+  body[data-state="confirm"] .st-confirm,
+  body[data-state="working"] .st-working,
+  body[data-state="offline"] .st-offline { display: block; }
+
+  .zzz {
+    font-family: var(--font);
+    font-weight: 700;
+    fill: #b9e9ff;
+    opacity: .85;
+  }
+
+  .zzz text { animation: zzz-rise 4s ease-in-out infinite; }
+  .zzz text:nth-child(2) { animation-delay: .9s; }
+  .zzz text:nth-child(3) { animation-delay: 1.8s; }
+
+  .alert-badge circle {
+    fill: var(--confirm);
+    filter: drop-shadow(0 0 10px rgba(255, 180, 84, .55));
+  }
+
+  .alert-badge text {
+    fill: #2a1600;
+    font: 700 22px var(--font);
+    text-anchor: middle;
+  }
+
+  .speed-line {
+    stroke: var(--work);
+    stroke-width: 3;
+    stroke-linecap: round;
+    fill: none;
+    opacity: .75;
+    animation: speed 1.1s ease-in-out infinite;
+  }
+
+  .speed-line:nth-child(2) { animation-delay: .18s; }
+  .speed-line:nth-child(3) { animation-delay: .36s; }
+
+  .offline-x {
+    stroke: #ff9a8b;
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+
+  .pet-tag {
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 26px;
+    padding: 4px 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    border-radius: 999px;
+    background: rgba(4, 16, 25, .78);
+    backdrop-filter: blur(12px);
+    font-size: 11.5px;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    color: #dff2f0;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+  }
+
+  .tag-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .tag-count { color: var(--faint); }
+
+  /* ---------- 气泡 ---------- */
+  .bubble {
+    position: absolute;
+    right: 186px;
+    bottom: 96px;
+    width: 212px;
+    padding: 12px 14px 11px;
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+    border-radius: 14px 14px 4px 14px;
+    background: rgba(6, 22, 33, .88);
+    backdrop-filter: blur(14px);
+    box-shadow: var(--shadow);
+    font-size: 12.5px;
+    line-height: 1.45;
+    opacity: 0;
+    transform: translateY(6px) scale(.97);
+    transform-origin: 100% 100%;
+    transition: opacity .28s ease, transform .28s ease;
+    pointer-events: none;
+  }
+
+  body:not(.panel-open) .bubble { opacity: 1; transform: none; }
+
+  .bubble::after {
+    content: "";
+    position: absolute;
+    right: -7px;
+    bottom: 20px;
+    width: 13px;
+    height: 13px;
+    background: inherit;
+    border-right: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+    transform: rotate(-45deg);
+  }
+
+  .bubble strong {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: .01em;
+  }
+
+  .bubble span {
+    display: block;
+    margin-top: 3px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .bubble .bubble-time {
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px solid var(--line);
+    font-size: 10.5px;
+    color: var(--faint);
+    letter-spacing: .02em;
+  }
+
+  /* ---------- 面板 ---------- */
+  .panel {
+    position: absolute;
+    right: -6px;
+    bottom: calc(100% - 10px);
+    width: 338px;
+    border: 1px solid var(--line-strong);
+    border-radius: 20px;
+    background: var(--glass);
+    backdrop-filter: blur(22px);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(10px) scale(.98);
+    transform-origin: 88% 100%;
+    transition: opacity .22s ease, transform .22s ease, visibility .22s;
+    z-index: 35;
+    overflow: hidden;
+  }
+
+  body.panel-open .panel {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+
+  .panel-head {
+    padding: 16px 16px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .panel-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .02em;
+  }
+
+  .panel-title::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  .icon-btn {
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, .05);
+    border-color: var(--line);
+    color: var(--ink);
+  }
+
+  .conn-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 9px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .conn-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--work);
+    flex: none;
+  }
+
+  body[data-state="offline"] .conn-dot {
+    background: var(--danger);
+    box-shadow: 0 0 8px rgba(255, 138, 122, .6);
+  }
+
+  .conn-addr { color: #c6dcdf; letter-spacing: .01em; }
+  .conn-meta { color: var(--faint); }
+
+  .conn-row .icon-btn {
+    margin-left: auto;
+    width: 24px;
+    height: 24px;
+    font-size: 13px;
+  }
+
+  .panel-body {
+    max-height: 302px;
+    overflow: auto;
+    padding: 8px 8px 6px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(140, 180, 190, .25) transparent;
+  }
+
+  .group-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 8px 6px;
+    font-size: 10.5px;
+    color: var(--faint);
+    letter-spacing: .04em;
+  }
+
+  .group-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .session {
+    appearance: none;
+    display: grid;
+    grid-template-columns: 8px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .session:hover {
+    background: rgba(255, 255, 255, .045);
+    border-color: var(--line);
+  }
+
+  .s-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--s-color, var(--faint));
+    box-shadow: 0 0 7px color-mix(in srgb, var(--s-color, var(--faint)) 70%, transparent);
+  }
+
+  .session[data-s="confirm"] { --s-color: var(--confirm); }
+  .session[data-s="working"] { --s-color: var(--work); }
+  .session[data-s="idle"] { --s-color: #7c93a2; }
+  .session[data-s="offline"] { --s-color: var(--danger); }
+
+  .s-main { min-width: 0; }
+
+  .s-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+    color: #e2f1ef;
+  }
+
+  .s-meta {
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10.5px;
+    color: var(--faint);
+  }
+
+  .s-time {
+    font-size: 10.5px;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  .empty {
+    padding: 26px 18px 28px;
+    text-align: center;
+  }
+
+  .empty-title { font-size: 12.5px; color: var(--muted); }
+  .empty p { margin: 6px 0 0; font-size: 11px; line-height: 1.6; color: var(--faint); }
+
+  .offline-box {
+    margin: 10px 8px 6px;
+    padding: 16px;
+    border: 1px dashed rgba(255, 138, 122, .3);
+    border-radius: 12px;
+    background: rgba(255, 138, 122, .05);
+  }
+
+  .offline-box strong { display: block; font-size: 12.5px; color: #ffb7ac; }
+  .offline-box p { margin: 5px 0 0; font-size: 11px; line-height: 1.6; color: var(--muted); }
+
+  .panel-foot {
+    display: flex;
+    gap: 8px;
+    padding: 12px 14px 14px;
+    border-top: 1px solid var(--line);
+    background: rgba(3, 14, 22, .35);
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--ink);
+    background: rgba(255, 255, 255, .03);
+    cursor: pointer;
+  }
+
+  .btn:hover { background: rgba(255, 255, 255, .07); }
+
+  .btn.primary {
+    flex: 1;
+    color: #04161c;
+    font-weight: 600;
+    border-color: transparent;
+    background: linear-gradient(180deg, #66edcf, #3ed2b6);
+  }
+
+  .btn.primary:hover { filter: brightness(1.05); }
+
+  /* ---------- 设置 ---------- */
+  .settings { display: none; }
+
+  body.settings-open .panel-main { display: none; }
+  body.settings-open .settings { display: block; }
+
+  .settings-body { padding: 14px 16px 6px; }
+
+  .field { margin-bottom: 13px; }
+
+  .field label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .field input {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: rgba(2, 13, 21, .55);
+    color: var(--ink);
+    font: 12px var(--font);
+  }
+
+  .field input::placeholder { color: #526a79; }
+
+  .field-row { display: grid; grid-template-columns: 1fr 96px; gap: 10px; }
+
+  .field-note {
+    margin-top: 5px;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--faint);
+  }
+
+  .test-result {
+    min-height: 16px;
+    margin: 2px 0 10px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--work);
+  }
+
+  .test-result.is-error { color: var(--danger); }
+
+  .settings-foot {
+    display: flex;
+    gap: 8px;
+    padding: 8px 16px 16px;
+  }
+
+  .settings-foot .btn { flex: none; }
+  .settings-foot .btn.primary { flex: 1; }
+
+  /* ---------- 提示 ---------- */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 34px;
+    transform: translate(-50%, 14px);
+    padding: 9px 16px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(6, 21, 32, .9);
+    backdrop-filter: blur(12px);
+    font-size: 11.5px;
+    color: #d8ecea;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+    z-index: 60;
+  }
+
+  .toast.is-open { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- 实现说明 ---------- */
+  .impl-notes {
+    position: fixed;
+    left: 28px;
+    bottom: 24px;
+    width: 320px;
+    z-index: 20;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(5, 17, 27, .55);
+    backdrop-filter: blur(12px);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .impl-notes summary {
+    padding: 9px 12px;
+    cursor: pointer;
+    list-style: none;
+    color: var(--faint);
+    user-select: none;
+  }
+
+  .impl-notes summary::-webkit-details-marker { display: none; }
+
+  .impl-notes summary::before {
+    content: "▸";
+    display: inline-block;
+    margin-right: 6px;
+    transition: transform .15s ease;
+  }
+
+  .impl-notes[open] summary::before { transform: rotate(90deg); }
+
+  .impl-notes ol {
+    margin: 0;
+    padding: 0 16px 12px 30px;
+    line-height: 1.7;
+  }
+
+  .impl-notes li { margin-bottom: 4px; }
+  .impl-notes code { color: #a9d7d2; font-size: 10.5px; }
+
+  /* ---------- 状态动画 ---------- */
+  body[data-state="idle"] { --accent: var(--idle); }
+  body[data-state="confirm"] { --accent: var(--confirm); }
+  body[data-state="working"] { --accent: var(--work); }
+  body[data-state="offline"] { --accent: #93a5b5; }
+
+  body[data-state="confirm"] .whale {
+    animation: float 1.5s ease-in-out infinite, alert-nudge .75s ease-in-out infinite;
+  }
+
+  body[data-state="confirm"] .pet-ring {
+    opacity: 1;
+    animation: ring-pulse 1.8s ease-out infinite;
+  }
+
+  body[data-state="working"] .whale {
+    animation: work-rock .9s ease-in-out infinite;
+  }
+
+  body[data-state="working"] .tail {
+    transform-origin: 170px 120px;
+    animation: tail-wag .55s ease-in-out infinite;
+  }
+
+  body[data-state="idle"] .tail {
+    transform-origin: 170px 120px;
+    animation: tail-wag 3.6s ease-in-out infinite;
+  }
+
+  body[data-state="offline"] .whale {
+    animation: none;
+    opacity: .72;
+  }
+
+  body[data-state="offline"] .whale-body,
+  body[data-state="offline"] .whale-belly,
+  body[data-state="offline"] .whale-fin,
+  body[data-state="offline"] .whale-tail {
+    filter: saturate(.25);
+  }
+
+  body[data-state="offline"] .eye { display: none; }
+  body[data-state="offline"] .mouth { opacity: .25; }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-7px); }
+  }
+
+  @keyframes aura-breathe {
+    0%, 100% { opacity: .68; transform: translate(-50%, -50%) scale(.96); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  }
+
+  @keyframes blink {
+    0%, 91%, 100% { transform: scaleY(1); }
+    94%, 96% { transform: scaleY(.08); }
+  }
+
+  @keyframes zzz-rise {
+    0% { opacity: 0; transform: translate(0, 4px); }
+    30% { opacity: .9; }
+    100% { opacity: 0; transform: translate(9px, -16px); }
+  }
+
+  @keyframes alert-nudge {
+    0%, 100% { transform: rotate(0deg); }
+    30% { transform: rotate(-2.5deg); }
+    60% { transform: rotate(2.5deg); }
+  }
+
+  @keyframes ring-pulse {
+    0% { opacity: .75; transform: translate(-50%, -50%) scale(.82); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.22); }
+  }
+
+  @keyframes work-rock {
+    0%, 100% { transform: translate(0, 0) rotate(-1.5deg); }
+    50% { transform: translate(0, -3px) rotate(1.5deg); }
+  }
+
+  @keyframes tail-wag {
+    0%, 100% { transform: rotate(-3deg); }
+    50% { transform: rotate(5deg); }
+  }
+
+  @keyframes speed {
+    0%, 100% { opacity: .25; transform: translateX(0); }
+    50% { opacity: .9; transform: translateX(5px); }
+  }
+
+  @media (max-width: 720px) {
+    .demo-bar { width: 246px; left: 14px; top: 14px; }
+    .impl-notes { display: none; }
+    .pet-layer { right: 18px; bottom: 24px; transform: scale(.9); transform-origin: 100% 100%; }
+    .panel { width: 300px; right: -2px; }
+    .bubble { right: 120px; width: 178px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+</style>
+</head>
+<body data-state="idle">
+
+  <aside class="demo-bar" aria-label="演示控制">
+    <div class="demo-kicker">
+      <strong>演示控制</strong>
+      <span>点宠物打开面板</span>
+    </div>
+    <div class="seg" role="group" aria-label="切换宠物状态">
+      <button type="button" data-demo="idle" aria-pressed="true">空闲</button>
+      <button type="button" data-demo="confirm" aria-pressed="false">待确认</button>
+      <button type="button" data-demo="working" aria-pressed="false">工作中</button>
+      <button type="button" data-demo="offline" aria-pressed="false">离线</button>
+    </div>
+    <div class="demo-hint">
+      <span><kbd>拖动</kbd>移动宠物</span>
+      <label class="demo-toggle">
+        <input type="checkbox" id="keepPanel">
+        常开面板
+      </label>
+    </div>
+  </aside>
+
+  <div class="pet-layer" id="petLayer">
+    <div class="bubble" aria-live="polite">
+      <strong id="bubbleTitle">海面很静，都在发呆</strong>
+      <span id="bubbleSub">0 个会话运行中 · 都闲着</span>
+      <div class="bubble-time" id="bubbleTime">刚刚检查过</div>
+    </div>
+
+    <button class="pet" id="pet" type="button" aria-label="打开会话面板，可拖动">
+      <span class="pet-aura"></span>
+      <span class="pet-ring"></span>
+
+      <svg class="whale" viewBox="0 0 240 200" role="img" aria-hidden="true">
+        <defs>
+          <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#1d4a6b"/>
+            <stop offset=".55" stop-color="#123650"/>
+            <stop offset="1" stop-color="#0a2336"/>
+          </linearGradient>
+          <linearGradient id="bellyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#c8f3e9"/>
+            <stop offset="1" stop-color="#7fd4c5"/>
+          </linearGradient>
+          <linearGradient id="finGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#2a6d8c"/>
+            <stop offset="1" stop-color="#12384f"/>
+          </linearGradient>
+        </defs>
+
+        <g class="tail">
+          <path class="whale-tail" d="M170 111 C186 101 196 86 221 80 C213 97 207 112 194 123 C187 117 179 114 171 116 Z"/>
+          <path class="whale-tail" d="M171 127 C185 129 194 139 213 145 C200 156 186 152 173 139 Z"/>
+        </g>
+
+        <path class="whale-body" d="M48 114 C46 84 74 62 110 62 C148 62 172 80 180 100 C184 109 190 114 196 116 C188 124 182 130 178 141 C166 154 142 160 114 160 C78 160 50 142 48 114 Z"/>
+        <path class="whale-belly" d="M60 132 C76 156 112 164 138 156 C158 150 170 138 174 124 C156 146 128 154 100 150 C82 147 70 141 60 132 Z"/>
+
+        <g class="fin">
+          <path class="whale-fin" d="M96 128 C92 143 98 154 114 157 C109 147 109 137 114 130 Z"/>
+        </g>
+
+        <g class="eye">
+          <g class="blink">
+            <ellipse class="eye-white" cx="82" cy="107" rx="11.5" ry="12.5"/>
+            <circle class="eye-pupil" cx="84.5" cy="109" r="5.8"/>
+            <circle class="eye-glint" cx="81.5" cy="105" r="2.2"/>
+          </g>
+        </g>
+
+        <path class="mouth" d="M59 126 C66 132 74 132 81 129"/>
+
+        <g class="blow">
+          <circle cx="118" cy="52" r="3.4">
+            <animate attributeName="cy" values="52;34;18" dur="4s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0;.8;0" dur="4s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="130" cy="58" r="2.4">
+            <animate attributeName="cy" values="58;42;26" dur="4.6s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0;.65;0" dur="4.6s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="107" cy="58" r="2">
+            <animate attributeName="cy" values="58;44;30" dur="5.2s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0;.5;0" dur="5.2s" repeatCount="indefinite"/>
+          </circle>
+        </g>
+
+        <g class="st-idle">
+          <g class="zzz">
+            <text x="170" y="52" font-size="16">Z</text>
+            <text x="184" y="40" font-size="12">z</text>
+            <text x="193" y="31" font-size="9">z</text>
+          </g>
+        </g>
+
+        <g class="st-confirm">
+          <g class="alert-badge">
+            <circle cx="191" cy="70" r="17"/>
+            <text x="191" y="78">!</text>
+          </g>
+        </g>
+
+        <g class="st-working">
+          <path class="speed-line" d="M216 104 L234 104"/>
+          <path class="speed-line" d="M212 118 L236 118"/>
+          <path class="speed-line" d="M216 132 L232 132"/>
+        </g>
+
+        <g class="st-offline">
+          <path class="offline-x" d="M75 101 L89 115 M89 101 L75 115"/>
+        </g>
+      </svg>
+    </button>
+
+    <div class="pet-tag" aria-live="polite">
+      <span class="tag-dot"></span>
+      <span id="tagText">空闲</span>
+      <span class="tag-count" id="tagCount">没有会话在跑</span>
+    </div>
+
+    <section class="panel" id="panel" aria-label="DSH 会话面板">
+      <div class="panel-main">
+        <header class="panel-head">
+          <div class="panel-title-row">
+            <div class="panel-title">DSH 会话</div>
+            <button class="icon-btn" id="closePanel" type="button" aria-label="关闭面板">×</button>
+          </div>
+          <div class="conn-row">
+            <span class="conn-dot"></span>
+            <span class="conn-addr" id="connAddr">127.0.0.1:3080</span>
+            <span class="conn-meta" id="connMeta">· 3 个会话</span>
+            <button class="icon-btn" id="refreshBtn" type="button" aria-label="刷新状态">↻</button>
+          </div>
+        </header>
+
+        <div class="panel-body" id="sessionList"></div>
+
+        <footer class="panel-foot">
+          <button class="btn primary" id="openDsh" type="button">打开 DSH</button>
+          <button class="btn" id="openSettings" type="button">设置</button>
+          <button class="btn" id="hidePet" type="button">隐藏</button>
+        </footer>
+      </div>
+
+      <div class="settings">
+        <header class="panel-head">
+          <div class="panel-title-row">
+            <div class="panel-title">连接设置</div>
+            <button class="icon-btn" id="backToMain" type="button" aria-label="返回会话列表">×</button>
+          </div>
+          <div class="conn-row">
+            <span class="conn-meta">填写运行 DSH 的机器地址；令牌可留空</span>
+          </div>
+        </header>
+
+        <div class="settings-body">
+          <div class="field-row">
+            <div class="field">
+              <label for="hostInput">地址</label>
+              <input id="hostInput" type="text" value="127.0.0.1" spellcheck="false" placeholder="127.0.0.1">
+            </div>
+            <div class="field">
+              <label for="portInput">端口</label>
+              <input id="portInput" type="number" min="1" max="65535" value="3080" placeholder="3080">
+            </div>
+          </div>
+          <div class="field">
+            <label for="tokenInput">访问令牌</label>
+            <input id="tokenInput" type="password" value="" spellcheck="false" placeholder="可留空；需要时粘贴启动日志里的 token">
+            <div class="field-note">在运行 DSH 的机器上启动日志会输出带 token 的地址。</div>
+          </div>
+          <div class="field">
+            <label for="intervalInput">刷新间隔（秒）</label>
+            <input id="intervalInput" type="number" min="1" max="30" value="2">
+          </div>
+          <div class="test-result" id="testResult" role="status"></div>
+        </div>
+
+        <footer class="settings-foot">
+          <button class="btn" id="testConn" type="button">测试连接</button>
+          <button class="btn primary" id="saveSettings" type="button">保存</button>
+        </footer>
+      </div>
+    </section>
+  </div>
+
+  <details class="impl-notes">
+    <summary>实现说明（交付前可关闭）</summary>
+    <ol>
+      <li><b>悬浮窗</b>：Windows 无边框透明窗口，始终置顶，按住宠物拖动，空白区域点击穿透。</li>
+      <li><b>三态聚合</b>：读取 DSH 会话列表与每个运行中会话的 <code>pendingInput</code>；有人工确认优先显示“待确认”，否则有运行中会话显示“工作中”，全空闲显示“空闲”。</li>
+      <li><b>连接</b>：填地址 + 端口；令牌经 <code>/connect</code> 换 cookie，局域网内免令牌的 DSH 可留空。</li>
+      <li><b>面板</b>：会话按“待确认 / 工作中 / 最近空闲”分组，点条目跳转 DSH；连接失败显示离线态。</li>
+    </ol>
+  </details>
+
+  <div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var DEMO_SESSIONS = {
+    idle: [
+      { id: "s1", title: "整理 WSL 环境笔记", state: "idle", meta: "~/.dsh · 空闲", time: "12 分钟前" },
+      { id: "s2", title: "构建脚本调试", state: "idle", meta: "~/projects/demo-app · 空闲", time: "1 小时前" },
+      { id: "s3", title: "客户端顶部刷新按钮，同步刷", state: "idle", meta: "~/projects/demo-app · 空闲", time: "昨天" }
+    ],
+    confirm: [
+      { id: "s4", title: "是否可以帮我做一个windows应用", state: "confirm", meta: "~/.dsh · 等待权限确认", time: "刚刚" },
+      { id: "s5", title: "客户端顶部刷新按钮，同步刷", state: "working", meta: "~/projects/demo-app · 正在调用工具", time: "2 分钟前" },
+      { id: "s1", title: "整理 WSL 环境笔记", state: "idle", meta: "~/.dsh · 空闲", time: "12 分钟前" }
+    ],
+    working: [
+      { id: "s4", title: "是否可以帮我做一个windows应用", state: "working", meta: "~/.dsh · 正在写文件", time: "刚刚" },
+      { id: "s5", title: "客户端顶部刷新按钮，同步刷", state: "working", meta: "~/projects/demo-app · 正在运行测试", time: "3 分钟前" },
+      { id: "s1", title: "整理 WSL 环境笔记", state: "idle", meta: "~/.dsh · 空闲", time: "12 分钟前" }
+    ],
+    offline: []
+  };
+
+  var COPY = {
+    idle: {
+      title: "海面很静，都在发呆",
+      sub: "0 个会话运行中 · 都闲着",
+      tag: "空闲",
+      count: "没有会话在跑",
+      time: "刚刚检查过"
+    },
+    confirm: {
+      title: "有 1 个确认在等你",
+      sub: "确认之后才会继续跑",
+      tag: "待确认",
+      count: "1 个等你点头",
+      time: "需要你处理"
+    },
+    working: {
+      title: "2 个会话猛猛工作中",
+      sub: "别催，正在干",
+      tag: "工作中",
+      count: "2 个会话在跑",
+      time: "刚刚检查过"
+    },
+    offline: {
+      title: "连不上 DSH",
+      sub: "检查地址、端口，或访问令牌",
+      tag: "已断开",
+      count: "连接失败",
+      time: "重试中…"
+    }
+  };
+
+  var LABELS = { confirm: "待你确认", working: "猛猛工作中", idle: "最近空闲" };
+  var ORDER = { confirm: 0, working: 1, idle: 2 };
+
+  var body = document.body;
+  var layer = document.getElementById("petLayer");
+  var pet = document.getElementById("pet");
+  var bubbleTitle = document.getElementById("bubbleTitle");
+  var bubbleSub = document.getElementById("bubbleSub");
+  var bubbleTime = document.getElementById("bubbleTime");
+  var tagText = document.getElementById("tagText");
+  var tagCount = document.getElementById("tagCount");
+  var sessionList = document.getElementById("sessionList");
+  var connMeta = document.getElementById("connMeta");
+  var toastEl = document.getElementById("toast");
+  var testResult = document.getElementById("testResult");
+
+  var currentState = "idle";
+  var panelPinned = false;
+  var toastTimer = 0;
+
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add("is-open");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove("is-open");
+    }, 2200);
+  }
+
+  function renderSessions() {
+    if (currentState === "offline") {
+      sessionList.innerHTML =
+        '<div class="offline-box">' +
+          "<strong>没有连上 DSH</strong>" +
+          "<p>确认地址和端口；如果这台 DSH 需要令牌，在设置里粘贴启动日志里的 token。</p>" +
+        "</div>";
+      connMeta.textContent = "· 未连接";
+      return;
+    }
+
+    var sessions = DEMO_SESSIONS[currentState] || [];
+    sessions = sessions.slice().sort(function (a, b) {
+      return ORDER[a.state] - ORDER[b.state];
+    });
+
+    var groups = [];
+    var currentGroup = null;
+    sessions.forEach(function (session) {
+      if (!currentGroup || currentGroup.state !== session.state) {
+        currentGroup = { state: session.state, items: [] };
+        groups.push(currentGroup);
+      }
+      currentGroup.items.push(session);
+    });
+
+    var html = "";
+    groups.forEach(function (group) {
+      html += '<div class="group-label">' + esc(LABELS[group.state]) + "</div>";
+      group.items.forEach(function (session) {
+        html +=
+          '<button type="button" class="session" data-s="' + esc(session.state) + '" data-id="' + esc(session.id) + '">' +
+            '<span class="s-dot"></span>' +
+            '<span class="s-main">' +
+              '<span class="s-title">' + esc(session.title) + "</span>" +
+              '<span class="s-meta">' + esc(session.meta) + "</span>" +
+            "</span>" +
+            '<span class="s-time">' + esc(session.time) + "</span>" +
+          "</button>";
+      });
+    });
+    sessionList.innerHTML = html;
+    connMeta.textContent = "· " + sessions.length + " 个会话";
+
+    sessionList.querySelectorAll(".session").forEach(function (row) {
+      row.addEventListener("click", function () {
+        showToast("演示：将打开会话「" + row.querySelector(".s-title").textContent + "」");
+      });
+    });
+  }
+
+  function applyState(next) {
+    currentState = next;
+    body.dataset.state = next;
+
+    document.querySelectorAll("[data-demo]").forEach(function (button) {
+      button.setAttribute("aria-pressed", String(button.dataset.demo === next));
+    });
+
+    var copy = COPY[next];
+    bubbleTitle.textContent = copy.title;
+    bubbleSub.textContent = copy.sub;
+    bubbleTime.textContent = copy.time;
+    tagText.textContent = copy.tag;
+    tagCount.textContent = copy.count;
+
+    renderSessions();
+
+    if (next === "confirm") {
+      showToast("有 1 个会话在等你确认");
+    }
+  }
+
+  function setPanel(open) {
+    body.classList.toggle("panel-open", open);
+    if (!open) {
+      body.classList.remove("settings-open");
+      testResult.textContent = "";
+      testResult.classList.remove("is-error");
+    }
+  }
+
+  document.querySelectorAll("[data-demo]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      applyState(button.dataset.demo);
+    });
+  });
+
+  document.getElementById("keepPanel").addEventListener("change", function (event) {
+    panelPinned = event.target.checked;
+    if (panelPinned) {
+      setPanel(true);
+    }
+  });
+
+  document.getElementById("closePanel").addEventListener("click", function () {
+    setPanel(false);
+  });
+
+  document.getElementById("openSettings").addEventListener("click", function () {
+    body.classList.add("settings-open");
+    testResult.textContent = "";
+    testResult.classList.remove("is-error");
+  });
+
+  document.getElementById("backToMain").addEventListener("click", function () {
+    body.classList.remove("settings-open");
+  });
+
+  document.getElementById("refreshBtn").addEventListener("click", function () {
+    showToast(currentState === "offline" ? "仍在重试连接…" : "状态已刷新（演示）");
+    if (currentState !== "offline") {
+      bubbleTime.textContent = "刚刚检查过";
+    }
+  });
+
+  document.getElementById("openDsh").addEventListener("click", function () {
+    showToast(currentState === "offline" ? "未连接，无法打开 DSH" : "演示：将用浏览器打开 DSH 页面");
+  });
+
+  document.getElementById("hidePet").addEventListener("click", function () {
+    setPanel(false);
+    showToast("演示：宠物会缩到托盘，点击托盘图标恢复");
+  });
+
+  document.getElementById("testConn").addEventListener("click", function () {
+    var host = document.getElementById("hostInput").value.trim();
+    var port = document.getElementById("portInput").value.trim();
+    var portNumber = Number(port);
+
+    testResult.classList.remove("is-error");
+    if (!host || !port || !Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
+      testResult.textContent = "地址或端口不完整。";
+      testResult.classList.add("is-error");
+      return;
+    }
+
+    testResult.textContent = "正在连接 " + host + ":" + port + " …";
+    setTimeout(function () {
+      if (currentState === "offline") {
+        testResult.textContent = "连接超时（演示）。检查 DSH 是否监听这个端口，或令牌是否有效。";
+        testResult.classList.add("is-error");
+      } else {
+        testResult.textContent = "连接成功（演示）：读取到 3 个会话。";
+      }
+    }, 850);
+  });
+
+  document.getElementById("saveSettings").addEventListener("click", function () {
+    var host = document.getElementById("hostInput").value.trim();
+    var port = document.getElementById("portInput").value.trim();
+    var addr = (host || "127.0.0.1") + ":" + (port || "3080");
+
+    if (!document.getElementById("testResult").classList.contains("is-error")) {
+      document.getElementById("connAddr").textContent = addr;
+    }
+    body.classList.remove("settings-open");
+    showToast("设置已保存（演示）");
+  });
+
+  /* ---------- 拖动 ---------- */
+  var drag = null;
+
+  pet.addEventListener("pointerdown", function (event) {
+    if (event.button !== 0) return;
+    var rect = layer.getBoundingClientRect();
+    layer.style.left = rect.left + "px";
+    layer.style.top = rect.top + "px";
+    layer.style.right = "auto";
+    layer.style.bottom = "auto";
+
+    drag = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      left: rect.left,
+      top: rect.top,
+      moved: false
+    };
+    pet.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+
+  pet.addEventListener("pointermove", function (event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    var dx = event.clientX - drag.startX;
+    var dy = event.clientY - drag.startY;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 6) {
+      drag.moved = true;
+      layer.classList.add("is-dragging");
+    }
+    if (!drag.moved) return;
+
+    var width = layer.offsetWidth;
+    var height = layer.offsetHeight;
+    var left = Math.min(Math.max(8, drag.left + dx), window.innerWidth - width - 8);
+    var top = Math.min(Math.max(8, drag.top + dy), window.innerHeight - height - 8);
+    layer.style.left = left + "px";
+    layer.style.top = top + "px";
+  });
+
+  function endDrag(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    var moved = drag.moved;
+    drag = null;
+    layer.classList.remove("is-dragging");
+    if (!moved && !panelPinned) {
+      setPanel(!body.classList.contains("panel-open"));
+    }
+  }
+
+  pet.addEventListener("pointerup", endDrag);
+  pet.addEventListener("pointercancel", endDrag);
+
+  document.addEventListener("pointerdown", function (event) {
+    if (!body.classList.contains("panel-open") || panelPinned) return;
+    if (layer.contains(event.target)) return;
+    setPanel(false);
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") setPanel(false);
+  });
+
+  /* 面板里的点击不应触发关闭 */
+  document.getElementById("panel").addEventListener("pointerdown", function (event) {
+    event.stopPropagation();
+  });
+
+  applyState("idle");
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:;">
+<title>DSH 桌面宠物</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-state="connecting">
+
+  <div class="pet-layer" id="petLayer">
+    <div class="bubble" id="bubble" aria-live="polite">
+      <strong id="bubbleTitle">正在连接 DSH…</strong>
+      <span id="bubbleSub">马上就好</span>
+      <div class="bubble-time" id="bubbleTime">第一次连接</div>
+    </div>
+
+    <button class="pet" id="pet" type="button" aria-label="打开 DSH 会话面板，可拖动" aria-expanded="false">
+      <span class="pet-aura"></span>
+      <span class="pet-ring"></span>
+
+      <svg class="whale" viewBox="0 0 240 200" role="img" aria-hidden="true">
+        <defs>
+          <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#1d4a6b"/>
+            <stop offset=".55" stop-color="#123650"/>
+            <stop offset="1" stop-color="#0a2336"/>
+          </linearGradient>
+          <linearGradient id="bellyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#c8f3e9"/>
+            <stop offset="1" stop-color="#7fd4c5"/>
+          </linearGradient>
+          <linearGradient id="finGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#2a6d8c"/>
+            <stop offset="1" stop-color="#12384f"/>
+          </linearGradient>
+        </defs>
+
+        <g class="tail">
+          <path class="whale-tail" d="M170 111 C186 101 196 86 221 80 C213 97 207 112 194 123 C187 117 179 114 171 116 Z"/>
+          <path class="whale-tail" d="M171 127 C185 129 194 139 213 145 C200 156 186 152 173 139 Z"/>
+        </g>
+
+        <path class="whale-body" d="M48 114 C46 84 74 62 110 62 C148 62 172 80 180 100 C184 109 190 114 196 116 C188 124 182 130 178 141 C166 154 142 160 114 160 C78 160 50 142 48 114 Z"/>
+        <path class="whale-belly" d="M60 132 C76 156 112 164 138 156 C158 150 170 138 174 124 C156 146 128 154 100 150 C82 147 70 141 60 132 Z"/>
+
+        <g class="fin">
+          <path class="whale-fin" d="M96 128 C92 143 98 154 114 157 C109 147 109 137 114 130 Z"/>
+        </g>
+
+        <g class="eye">
+          <g class="blink">
+            <ellipse class="eye-white" cx="82" cy="107" rx="11.5" ry="12.5"/>
+            <circle class="eye-pupil" cx="84.5" cy="109" r="5.8"/>
+            <circle class="eye-glint" cx="81.5" cy="105" r="2.2"/>
+          </g>
+        </g>
+
+        <path class="mouth" d="M59 126 C66 132 74 132 81 129"/>
+
+        <g class="blow">
+          <circle cx="118" cy="52" r="3.4">
+            <animate attributeName="cy" values="52;34;18" dur="4s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0;.8;0" dur="4s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="130" cy="58" r="2.4">
+            <animate attributeName="cy" values="58;42;26" dur="4.6s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0;.65;0" dur="4.6s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="107" cy="58" r="2">
+            <animate attributeName="cy" values="58;44;30" dur="5.2s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0;.5;0" dur="5.2s" repeatCount="indefinite"/>
+          </circle>
+        </g>
+
+        <g class="st-idle">
+          <g class="zzz">
+            <text x="170" y="52" font-size="16">Z</text>
+            <text x="184" y="40" font-size="12">z</text>
+            <text x="193" y="31" font-size="9">z</text>
+          </g>
+        </g>
+
+        <g class="st-confirm">
+          <g class="alert-badge">
+            <circle cx="191" cy="70" r="17"/>
+            <text x="191" y="78">!</text>
+          </g>
+        </g>
+
+        <g class="st-working">
+          <path class="speed-line" d="M216 104 L234 104"/>
+          <path class="speed-line" d="M212 118 L236 118"/>
+          <path class="speed-line" d="M216 132 L232 132"/>
+        </g>
+
+        <g class="st-offline">
+          <path class="offline-x" d="M75 101 L89 115 M89 101 L75 115"/>
+        </g>
+      </svg>
+    </button>
+
+    <button class="pet-tag" id="petTag" type="button" aria-label="打开 DSH 会话面板">
+      <span class="tag-dot"></span>
+      <span id="tagText">连接中</span>
+      <span class="tag-count" id="tagCount">正在找 DSH</span>
+    </button>
+
+    <section class="panel" id="panel" aria-label="DSH 会话面板">
+      <div class="panel-main">
+        <header class="panel-head">
+          <div class="panel-title-row">
+            <div class="panel-title">DSH 会话</div>
+            <button class="icon-btn" id="closePanel" type="button" aria-label="关闭面板">×</button>
+          </div>
+          <div class="conn-row">
+            <span class="conn-dot"></span>
+            <span class="conn-addr" id="connAddr">—</span>
+            <span class="conn-meta" id="connMeta">连接中</span>
+            <button class="icon-btn" id="refreshBtn" type="button" aria-label="刷新状态">↻</button>
+          </div>
+        </header>
+
+        <div class="panel-body" id="sessionList"></div>
+
+        <footer class="panel-foot">
+          <button class="btn primary" id="openDsh" type="button" disabled>打开 DSH</button>
+          <button class="btn" id="openSettings" type="button">设置</button>
+          <button class="btn" id="hidePet" type="button">隐藏</button>
+        </footer>
+      </div>
+
+      <div class="settings">
+        <header class="panel-head">
+          <div class="panel-title-row">
+            <div class="panel-title">连接设置</div>
+            <button class="icon-btn" id="backToMain" type="button" aria-label="返回会话列表">×</button>
+          </div>
+          <div class="conn-row">
+            <span class="conn-meta">填写运行 DSH 的机器地址</span>
+          </div>
+        </header>
+
+        <div class="settings-body">
+          <div class="field-row">
+            <div class="field">
+              <label for="hostInput">地址</label>
+              <input id="hostInput" type="text" spellcheck="false" placeholder="127.0.0.1" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="portInput">端口</label>
+              <input id="portInput" type="number" min="1" max="65535" placeholder="3080">
+            </div>
+          </div>
+          <div class="field">
+            <label for="tokenInput">访问令牌</label>
+            <input id="tokenInput" type="password" spellcheck="false" placeholder="可留空" autocomplete="off">
+            <div class="field-note">只有 DSH 要求令牌时才需要。在它的启动日志里找 token= 后面的字符。</div>
+          </div>
+          <div class="field">
+            <label for="intervalInput">刷新间隔（秒）</label>
+            <input id="intervalInput" type="number" min="1" max="30" placeholder="2">
+            <div class="field-note">每隔几秒检查一次会话状态。</div>
+          </div>
+          <label class="check">
+            <input id="pinInput" type="checkbox">
+            始终显示在其他窗口上层
+          </label>
+          <div class="test-result" id="testResult" role="status"></div>
+          <div class="app-info" id="appInfo"></div>
+        </div>
+
+        <footer class="settings-foot">
+          <button class="btn" id="openLogs" type="button">日志</button>
+          <button class="btn" id="testConn" type="button">测试连接</button>
+          <button class="btn primary" id="saveSettings" type="button">保存</button>
+        </footer>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+<script src="renderer.js"></script>
+</body>
+</html>

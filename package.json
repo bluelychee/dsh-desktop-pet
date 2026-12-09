@@ -1,0 +1,24 @@
+{
+  "name": "dsh-desktop-pet",
+  "version": "0.1.4",
+  "description": "DSH 桌面宠物：显示 DSH 活跃会话状态",
+  "main": "src/main.js",
+  "author": "lizhihui",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test:client": "node test/client.test.js",
+    "test:ui": "node test/ui.test.js",
+    "build:win": "node scripts/build-win.mjs",
+    "test": "node test/aggregate.test.js && node test/geometry.test.js && node test/drag-math.test.js && node test/log.test.js",
+    "test:electron": "node test/electron.test.js",
+    "test:drag": "node test/drag.test.js",
+    "build:app": "node scripts/build-win.mjs --app-only",
+    "build:full": "node scripts/build-win.mjs --full"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "playwright": "^1.65.2"
+  }
+}

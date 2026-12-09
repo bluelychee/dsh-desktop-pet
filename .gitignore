@@ -1,0 +1,29 @@
+# 依赖与构建产物
+node_modules/
+.cache/
+release/
+dist/
+out/
+
+# 本地环境与凭据
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# 运行与测试产物
+.tmp/
+test/out-*.png
+test/view-*.png
+test/bg*.png
+playwright-report/
+test-results/
+*.log
+
+# 操作系统
+.DS_Store
+Thumbs.db
+desktop.ini
