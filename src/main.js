@@ -8,6 +8,7 @@ const { DshClient } = require('./dsh-client')
 const { buildSnapshot, connectionErrorText, mapLimit } = require('./aggregate')
 const { isPetVisible, bottomRightPosition, clampPetPosition } = require('./geometry')
 const { stepFromPhysicalDelta } = require('./drag')
+const { runPollCycle } = require('./poll')
 const { createLogger } = require('./log')
 
 const APP_NAME = 'DSH 桌面宠物'
@@ -261,6 +262,14 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event) => event.preventDefault())
 
+  // 渲染进程崩了窗口会停在最后一帧（看起来像状态卡住）；直接重载，让宠物自己恢复。
+  win.webContents.on('render-process-gone', (_event, details) => {
+    logEvent('render-gone', { reason: details.reason, exitCode: details.exitCode })
+    if (quitting || win.isDestroyed()) return
+    win.reload()
+  })
+  win.on('unresponsive', () => logEvent('render-unresponsive', {}))
+
   win.on('hide', () => stopDragging(false))
 
   win.on('close', (event) => {
@@ -289,8 +298,12 @@ function openLogFolder() {
 }
 
 function send(channel, payload) {
-  if (win && !win.isDestroyed()) {
+  if (!win || win.isDestroyed()) return
+  try {
     win.webContents.send(channel, payload)
+  } catch (error) {
+    // 渲染进程崩溃/重建期间 send 会抛错；吞掉它，否则轮询循环会被打断。
+    logEvent('send-failed', { channel, message: String(error) })
   }
 }
 
@@ -322,8 +335,12 @@ function describeSnapshot(snap) {
 }
 
 function updateTray() {
-  if (!tray) return
-  tray.setToolTip(describeSnapshot(snapshot))
+  if (!tray || tray.isDestroyed()) return
+  try {
+    tray.setToolTip(describeSnapshot(snapshot))
+  } catch (error) {
+    logEvent('tray-failed', { message: String(error) })
+  }
 }
 
 function createTray() {
@@ -454,7 +471,33 @@ function buildContextMenu() {
 }
 
 function applySnapshot(next) {
+  const previous = snapshot
   snapshot = next
+  if (
+    previous.connection !== next.connection ||
+    previous.state !== next.state ||
+    previous.pending !== next.pending ||
+    previous.running !== next.running
+  ) {
+    // 只有真正换状态才写一行，方便事后从 pet.log 判断宠物有没有跟上 DSH。
+    logEvent('state-change', {
+      from: {
+        connection: previous.connection,
+        state: previous.state,
+        pending: previous.pending,
+        running: previous.running,
+      },
+      to: {
+        connection: next.connection,
+        state: next.state,
+        pending: next.pending,
+        running: next.running,
+      },
+      pendingSessions: next.sessions
+        .filter((session) => session.pending)
+        .map((session) => ({ id: session.id, title: session.displayTitle, kinds: session.pendingInput })),
+    })
+  }
   send('state:update', snapshot)
   updateTray()
 }
@@ -518,19 +561,26 @@ async function refreshNow(forceList = false) {
   }
 }
 
+// 轮询必须自己保证「下一拍一定排上」。任何一次抓取、渲染或托盘调用出异常都不能
+// 让循环停在这里，否则宠物会永远停在上一帧（典型表现：确认完了还一直显示待确认）。
+function pollOnce() {
+  return runPollCycle(
+    () => refreshNow(),
+    (error) => logEvent('poll-cycle-failed', { message: String(error) }),
+    schedulePoll,
+  )
+}
+
 function schedulePoll() {
   clearTimeout(pollTimer)
   const base = Math.min(MAX_INTERVAL_MS, Math.max(MIN_INTERVAL_MS, settings.intervalSec * 1000))
   const delay = snapshot.connection === 'offline' ? Math.max(5000, base) : base
-  pollTimer = setTimeout(async () => {
-    await refreshNow()
-    schedulePoll()
-  }, delay)
+  pollTimer = setTimeout(pollOnce, delay)
 }
 
 function startPolling() {
   clearTimeout(pollTimer)
-  refreshNow().finally(schedulePoll)
+  void pollOnce()
 }
 
 ipcMain.on('app:open-log-folder', () => openLogFolder())

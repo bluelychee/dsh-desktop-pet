@@ -11,7 +11,7 @@
     "test:client": "node test/client.test.js",
     "test:ui": "node test/ui.test.js",
     "build:win": "node scripts/build-win.mjs",
-    "test": "node test/aggregate.test.js && node test/geometry.test.js && node test/drag-math.test.js && node test/log.test.js",
+    "test": "node test/aggregate.test.js && node test/geometry.test.js && node test/drag-math.test.js && node test/log.test.js && node test/poll.test.js",
     "test:electron": "node test/electron.test.js",
     "test:drag": "node test/drag.test.js",
     "build:app": "node scripts/build-win.mjs --app-only",
