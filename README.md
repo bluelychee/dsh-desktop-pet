@@ -15,7 +15,9 @@
 
 要求 Windows 10/11 x64。
 
-1. 解压 `DSH-Pet-0.1.4-win-x64.zip`。
+下载：[Releases](https://github.com/bluelychee/dsh-desktop-pet/releases/latest)（全量包与更新包都在那里，附 `.sha256` 校验文件）。
+
+1. 下载并解压 `DSH-Pet-<版本>-win-x64.zip`。
 2. 双击 `DSH-Pet.exe`。首次启动会出现在屏幕右下角。
    如果双击没反应，右键 exe → 属性 → 勾选“解除锁定”，再运行（从网上下载的 exe 会被 Windows 标记）。
 3. 右键宠物或托盘图标 → 设置，填 DSH 的地址和端口。
@@ -24,7 +26,7 @@
 
 ## 更新已有安装
 
-每次发版会出两个包，按需选一个：
+每次发版会出两个包，在 [Releases](https://github.com/bluelychee/dsh-desktop-pet/releases) 里按需下载一个：
 
 - **全量包** `DSH-Pet-<版本>-win-x64.zip`：Electron 运行时 + 程序，约 110 MB，解压即用。
 - **更新包** `DSH-Pet-<版本>-update-win-x64.zip`：只有程序代码，通常几十 KB。
